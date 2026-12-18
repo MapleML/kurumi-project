@@ -23,7 +23,7 @@ app.add_middleware(
 #   Linux/Mac: export GROQ_API_KEY=gsk_xxx
 _key = os.environ.get("GROQ_API_KEY")
 if not _key:
-        raise SystemExit("找不到環境變數 GROQ_API_KEY，：：請先執set GROQ_API_KEY=你的key")
+        raise SystemExit("找不到環境變數 GROQ_API_KEY，請先執set GROQ_API_KEY=你的key")
 groq_client = Groq(api_key=_key)
 MODEL = "qwen/qwen3.8-27b"
 # 校準（看圖）可以改用別的視覺模型，例如：set KURUMI_PROBE_MODEL=模型名稱
