@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="utf-8">
+  <title>時崎狂三</title>
+  <script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pixi.js@6.5.8/dist/browser/pixi.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #111113; overflow: hidden;
+      display: flex; flex-direction: column;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    #canvas-container { flex: 1; width: 100%; position: relative; display: flex; justify-content: center; align-items: center; }
+    canvas { width: 100% !important; height: 100% !important; display: block; }
+
+    #subtitle {
+      position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: rgba(18, 18, 22, 0.8);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      padding: 12px 28px; border-radius: 24px; color: #f3f3f3;
+      font-size: 16px; line-height: 1.5; letter-spacing: 0.5px;
+      max-width: 80%; text-align: center; pointer-events: none;
+      border: 1px solid rgba(255, 60, 90, 0.25);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+      display: none; transition: all 0.3s ease;
+    }
+    #status {
+      position: absolute; top: 12px; left: 12px; z-index: 20;
+      font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #ff9db0;
+      background: rgba(20,20,26,0.7); padding: 6px 10px; border-radius: 8px;
+      pointer-events: none; max-width: 55%; white-space: pre-wrap;
+    }
+    #controls {
+      height: 80px; min-height: 80px; background: #18181c;
+      display: flex; gap: 14px; align-items: center; justify-content: center;
+      border-top: 1px solid #282830; z-index: 10; box-shadow: 0 -4px 20px rgba(0,0,0,0.4);
+    }
+    input[type=text] {
+      width: 520px; padding: 12px 20px; font-size: 15px; border-radius: 10px;
+      border: 1px solid #3c3c46; background: #23232a; color: #fff; outline: none;
+      transition: all 0.2s ease; user-select: text;
+    }
+    input[type=text]:focus { border-color: #d83a56; background: #282832; box-shadow: 0 0 12px rgba(216, 58, 86, 0.3); }
+    button {
+      padding: 12px 28px; font-size: 15px; font-weight: 600; cursor: pointer;
+      border-radius: 10px; border: none;
+      background: linear-gradient(135deg, #d83a56, #a8203c); color: #fff;
+      transition: all 0.2s ease; box-shadow: 0 4px 14px rgba(216, 58, 86, 0.35);
+    }
+    button:hover { background: linear-gradient(135deg, #e54664, #b92947); transform: translateY(-1px); }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    button.small { padding: 6px 12px; font-size: 12px; border-radius: 6px; box-shadow: none; }
+    button.ghost { background: #2c2c34; box-shadow: none; }
+
+    #debugToggle { position: absolute; top: 12px; right: 12px; z-index: 20; }
+    #aiToggle    { position: absolute; top: 12px; right: 100px; z-index: 20; }
+    .panel {
+      position: absolute; z-index: 20; display: none; flex-direction: column; gap: 8px;
+      background: rgba(20,20,26,0.95); border: 1px solid #333; border-radius: 12px;
+      color: #ddd; font-size: 12px; padding: 10px;
+    }
+    .panel.open { display: flex; }
+    #debugPanel { top: 56px; right: 12px; bottom: 12px; width: 340px; }
+    #aiPanel    { top: 70px; left: 12px; width: 340px; max-height: calc(100% - 90px); overflow-y: auto; }
+    #paramList { flex: 1; overflow-y: auto; }
+    .prow { display: grid; grid-template-columns: 1fr 120px 44px; gap: 6px; align-items: center; margin-bottom: 4px; }
+    .prow label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .prow input[type=range] { width: 100%; }
+    .prow.on label { color: #ff7a93; }
+    .panel input[type=text] { width: 100%; padding: 6px 8px; font-size: 12px; border-radius: 6px; }
+    .btnrow { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tp-title { color: #ff9db0; margin-top: 4px; }
+    .tp-row { display: grid; grid-template-columns: 1fr 100px 34px; gap: 6px; align-items: center; }
+    .tp-chk { display: flex; gap: 12px; flex-wrap: wrap; }
+    .tp-chk label { display: flex; gap: 4px; align-items: center; cursor: pointer; }
+    pre#scriptBox, textarea#schemaBox {
+      margin: 0; width: 100%; max-height: 190px; overflow: auto; user-select: text;
+      font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace; color: #cfd0d8;
+      background: #14141a; border: 1px solid #2c2c34; border-radius: 6px; padding: 6px; white-space: pre-wrap;
+    }
+    textarea#schemaBox { height: 150px; resize: vertical; }
+    .note { color: #9a9aa6; line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container">
+    <canvas id="live2d-canvas"></canvas>
+    <div id="status">待機</div>
+    <div id="subtitle"></div>
+
+    <button id="aiToggle" class="small ghost" onclick="toggleAI()">AI 動作</button>
+    <button id="debugToggle" class="small ghost" onclick="toggleDebug()">調參面板</button>
+
+    <div id="aiPanel" class="panel">
+      <div class="tp-title">這一次 AI 自己設計的動作腳本</div>
+      <pre id="scriptBox">（還沒有。跟她說句話吧）</pre>
+      <div class="btnrow"><button class="small" onclick="replayLast()">重播上一段</button></div>
+
+      <div class="tp-title">身體自我認知（自我校準）</div>
+      <div class="note">AI 不知道你模型每個參數動起來是什麼樣子，尤其是手臂。校準時會一個一個參數擺出「最小/預設/最大」的姿勢，截圖交給視覺模型描述，結果記下來讓 AI 之後設計動作時參考。要幾分鐘，可隨時停止、之後接著做。</div>
+      <div class="btnrow">
+        <button class="small" onclick="runCalibration(false)">開始校準（只補還沒做的）</button>
+        <button class="small ghost" onclick="runCalibration(true)">全部重做</button>
+        <button class="small ghost" onclick="stopCalibration()">停止</button>
+      </div>
+      <div id="calibStatus" class="note">尚未校準</div>
+      <textarea id="schemaBox" spellcheck="false" placeholder="校準結果（JSON）。可以直接修改不準的描述，再按「儲存修改」"></textarea>
+      <div class="btnrow">
+        <button class="small ghost" onclick="loadSchemaBox()">重新讀取</button>
+        <button class="small" onclick="saveSchemaBox()">儲存修改</button>
+      </div>
+
+      <div class="tp-title">幅度（看起來太誇張就調小，沒動靜就調大）</div>
+      <div class="tp-row"><span>頭/身體動作</span><input type="range" id="tuneMotion" min="0" max="2" step="0.05" oninput="setTune('motion', +this.value)"><span id="tuneMotionV"></span></div>
+      <div class="tp-row"><span>自然飄動/節拍</span><input type="range" id="tuneIdle" min="0" max="2" step="0.05" oninput="setTune('idle', +this.value)"><span id="tuneIdleV"></span></div>
+      <div class="tp-row"><span>身體跟隨頭</span><input type="range" id="tuneFollow" min="0" max="2" step="0.05" oninput="setTune('follow', +this.value)"><span id="tuneFollowV"></span></div>
+      <div class="tp-title">方向反轉（校準後通常不需要；若 AI 的動作整個方向反了再勾）</div>
+      <div class="tp-chk">
+        <label><input type="checkbox" id="flipangleX" onchange="setFlip('angleX', this.checked)">左右轉頭</label>
+        <label><input type="checkbox" id="flipangleY" onchange="setFlip('angleY', this.checked)">抬頭低頭</label>
+        <label><input type="checkbox" id="flipangleZ" onchange="setFlip('angleZ', this.checked)">歪頭</label>
+        <label><input type="checkbox" id="flipeyeX" onchange="setFlip('eyeX', this.checked)">視線左右</label>
+        <label><input type="checkbox" id="flipeyeY" onchange="setFlip('eyeY', this.checked)">視線上下</label>
+        <label><input type="checkbox" id="flipbody" onchange="setFlip('body', this.checked)">身體（相對頭）</label>
+      </div>
+      <div class="btnrow"><button class="small ghost" onclick="resetTune()">全部恢復預設</button></div>
+    </div>
+
+    <div id="debugPanel" class="panel">
+      <input type="text" id="paramFilter" placeholder="篩選參數 (例如 ARM、HAND)" oninput="renderParamList()">
+      <div id="paramList"></div>
+      <div class="btnrow">
+        <button class="small ghost" onclick="clearManual()">放開全部</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <input type="text" id="userInput" placeholder="對狂三說點什麼... (按 Enter 傳送)"
+           onkeydown="if(event.key==='Enter') sendChat()" autocomplete="off" />
+    <button id="sendBtn" onclick="sendChat()">傳送</button>
+  </div>
+
+  <script>
+    const API = 'http://127.0.0.1:8000';
+
+    // ========================================================
+    // 參數分類
+    //   BLOCK：不給 AI 控制（嘴巴開合由語音對嘴控制、呼吸、頭髮裙擺是物理運算的輸出）
+    //   add  ：相對於站姿的偏移，疊在待機動作之上（頭、視線、眉、身體）
+    //   set  ：絕對姿勢，以權重覆寫待機動作（表情、手臂、手…其餘全部）；AI 沒指定時淡出、交還給待機動作
+    // ========================================================
+    const BLOCK_RE  = /MOUTH_OPEN|BREATH|HAIR|qunzi|RUYAO/i;
+    const ADD_RE    = /(ANGLE|BODY|EYE_?BALL|BROW_?[LR]?_?Y)/i;
+    const SCALED_RE = /ANGLE|BODY/i;          // 受「頭/身體動作」幅度滑桿影響
+    const ARM_RE    = /ARM|HAND/i;
+    const MOUTH_IDS = ['PARAM_MOUTH_OPEN_Y'];
+    const ID = { ax: 'PARAM_ANGLE_X', ay: 'PARAM_ANGLE_Y', az: 'PARAM_ANGLE_Z',
+                 ex: 'PARAM_EYE_BALL_X', ey: 'PARAM_EYE_BALL_Y',
+                 bx: 'PARAM_BODY_ANGLE_X', by: 'PARAM_BODY_ANGLE_Y', bz: 'PARAM_BODY_ANGLE_Z' };
+
+    // 使用者可調的設定（存在 localStorage）
+    const TUNE_DEFAULT = { motion: 1, idle: 1, follow: 1,
+      flip: { angleX: false, angleY: false, angleZ: false, eyeX: false, eyeY: false, body: false } };
+    function loadTune() {
+      try {
+        const t = JSON.parse(localStorage.getItem('kurumi_tune')) || {};
+        return { ...TUNE_DEFAULT, ...t, flip: { ...TUNE_DEFAULT.flip, ...(t.flip || {}) } };
+      } catch { return JSON.parse(JSON.stringify(TUNE_DEFAULT)); }
+    }
+    const tune = loadTune();
+    function saveTune() { try { localStorage.setItem('kurumi_tune', JSON.stringify(tune)); } catch (e) {} }
+    function setTune(k, v) { tune[k] = v; saveTune(); syncTuneUI(); }
+    function setFlip(k, on) { tune.flip[k] = !!on; saveTune(); }
+    function resetTune() {
+      const d = JSON.parse(JSON.stringify(TUNE_DEFAULT));
+      tune.motion = d.motion; tune.idle = d.idle; tune.follow = d.follow; tune.flip = d.flip;
+      saveTune(); syncTuneUI();
+    }
+    function syncTuneUI() {
+      const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+      const txt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = (+v).toFixed(2); };
+      set('tuneMotion', tune.motion); txt('tuneMotionV', tune.motion);
+      set('tuneIdle', tune.idle);     txt('tuneIdleV', tune.idle);
+      set('tuneFollow', tune.follow); txt('tuneFollowV', tune.follow);
+      for (const k in tune.flip) { const e = document.getElementById('flip' + k); if (e) e.checked = !!tune.flip[k]; }
+    }
+    const FLIP_GROUP = { [ID.ax]: 'angleX', [ID.ay]: 'angleY', [ID.az]: 'angleZ', [ID.ex]: 'eyeX', [ID.ey]: 'eyeY',
+                         [ID.bx]: 'angleX', [ID.by]: 'angleY', [ID.bz]: 'angleZ' };
+    function gainOf(id) {
+      const g = FLIP_GROUP[id];
+      let s = g && tune.flip[g] ? -1 : 1;
+      if (id.startsWith('PARAM_BODY') && tune.flip.body) s = -s;
+      return s;
+    }
+
+    // 身體跟隨頭：只在 AI 沒有指定該身體參數時才會自動跟（人轉頭時身體會稍慢一點跟著動）
+    const BODY_FOLLOW = { x: 0.3, y: 0.2, z: 0.25 };
+
+    // ========================================================
+    // 狀態
+    // ========================================================
+    const canvas = document.getElementById('live2d-canvas');
+    const container = document.getElementById('canvas-container');
+    const statusEl = document.getElementById('status');
+    const app = new PIXI.Application({ view: canvas, transparent: true, autoDensity: true, resizeTo: container });
+
+    let kurumiModel = null;
+    let audioCtx = null;
+    let currentAudio = null;
+    let currentMouthOpen = 0.0;
+    let isSpeaking = false;
+    let busy = false;
+    let relaxTimer = null;
+    let timeline = null;       // 目前這次演出：{ segs, starts, total, audio, tracks, ready, ended, idx, ... }
+    let perfV0 = {};           // 演出開始時各參數的值（讓動作從「現在的姿勢」開始，不會跳）
+    let lastData = null;
+    let appliedFrames = 0;
+    let lastFrame = performance.now();
+    const manual = {};         // 調參面板手動覆寫：{ paramId: value }
+
+    const ctl = {};            // 每個可控參數的即時狀態：{ id, min, max, def, mode, cur, weight, val }
+    const phases = {};
+    const sac = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };            // 眼神微飄
+    const WK = [['angleX', ID.ax], ['angleY', ID.ay], ['angleZ', ID.az]];
+    const wander = {};                                            // 頭的隨機飄動（每軸獨立、緩入緩出）
+    WK.forEach(([k]) => wander[k] = { t: 0, v1: 0, v: 0, next: Math.random() * 3 });
+    const follow = { x: 0, y: 0, z: 0 };
+    const beats = [];                                             // 講話節拍
+    let envFast = 0, envSlow = 0, lastBeat = 0, nextTimedBeat = 0;
+    let style = { amp: [3, 1.5, 2], period: 3.5, beat: 0.7 };
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, f) => a + (b - a) * f;
+    const smoothK = (k, dt) => 1 - Math.exp(-k * dt);     // 與幀率無關的平滑係數
+    const smooth01 = x => x * x * (3 - 2 * x);
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const byId = id => document.getElementById(id);
+    syncTuneUI();
+
+    // 這個模型所有參數：{ id, min, max, def }
+    function allParams() {
+      const p = kurumiModel?.internalModel?.coreModel?._model?.parameters;
+      if (!p) return [];
+      return Array.from(p.ids).map((id, i) => ({
+        id, min: p.minimumValues[i], max: p.maximumValues[i], def: p.defaultValues[i]
+      }));
+    }
+    function initControls() {
+      for (const p of allParams()) {
+        if (BLOCK_RE.test(p.id)) continue;
+        ctl[p.id] = { ...p, mode: ADD_RE.test(p.id) ? 'add' : 'set', cur: 0, weight: 0, val: 0 };
+        phases[p.id] = Math.random() * Math.PI * 2;
+      }
+    }
+    // 送給 AI 的「身體參數表」
+    function paramTable() { return Object.values(ctl).map(c => ({ id: c.id, min: c.min, max: c.max, d: c.def })); }
+
+    // ========================================================
+    // 載入模型
+    // ========================================================
+    PIXI.live2d.Live2DModel.from('live2d/bust_10404_new.model3.json', { autoInteract: false })
+      .then(model => {
+        kurumiModel = model;
+        app.stage.addChild(model);
+        model.anchor.set(0.5, 0.5);
+        model.scale.set(0.95);
+        model.x = app.screen.width / 2;
+        model.y = app.screen.height / 2 + 150;
+        initControls();
+        console.log('可控參數', Object.keys(ctl).length, '個');
+
+        // 掛在「物理運算之前」：頭髮、裙擺會跟著頭和身體的動作一起搖。
+        // 若這個版本沒有該函式，或 1.5 秒內沒被呼叫，就退回 beforeModelUpdate。
+        const im = model.internalModel;
+        if (typeof im.updateNaturalMovements === 'function') {
+          const orig = im.updateNaturalMovements.bind(im);
+          im.updateNaturalMovements = (dt, now) => { orig(dt, now); applyPose(); };
+          console.log('姿態掛載點: updateNaturalMovements（物理會跟著動）');
+        }
+        setTimeout(() => {
+          if (appliedFrames === 0) {
+            console.warn('updateNaturalMovements 沒被呼叫，改用 beforeModelUpdate（頭髮不會跟著頭動）');
+            im.on('beforeModelUpdate', applyPose);
+          }
+        }, 1500);
+        loadSchemaBox();
+      })
+      .catch(err => console.error('模型載入失敗:', err));
+
+    window.addEventListener('resize', () => {
+      if (kurumiModel) {
+        kurumiModel.x = app.screen.width / 2;
+        kurumiModel.y = app.screen.height / 2 + 150;
+      }
+    });
+
+    // ========================================================
+    // AI 的動作腳本 → 每個參數一條「關鍵影格軌道」
+    //   segment.keys = [{ t: 0~1（這句話內的進度）, ease, set: { 參數id: 數值 | null } }]
+    // ========================================================
+    function segWeights(segs) {
+      return segs.map(s => {
+        const txt = s.text || '';
+        const chars = txt.replace(/\s/g, '').length;
+        const pauses = (txt.match(/[、，,。！？!?…]/g) || []).length;
+        return Math.max(1, chars + pauses * 1.5);
+      });
+    }
+    function estimateDuration(segs) {
+      const chars = segs.reduce((n, s) => n + (s.text || '').replace(/\s/g, '').length, 0);
+      return Math.max(2, chars * 0.17);
+    }
+    function buildTracks(segs, starts, total) {
+      const tracks = {};
+      segs.forEach((s, i) => {
+        const t0 = starts[i], t1 = i + 1 < starts.length ? starts[i + 1] : total;
+        for (const k of (s.keys || [])) {
+          const tt = t0 + clamp(Number(k.t) || 0, 0, 1) * (t1 - t0);
+          for (const [id, v] of Object.entries(k.set || {})) {
+            if (!ctl[id]) continue;                                    // 不存在或不給 AI 控制的參數
+            const num = v === null ? null : Number(v);
+            if (num !== null && !Number.isFinite(num)) continue;
+            (tracks[id] ??= { v0: perfV0[id] ?? null, pts: [] }).pts.push({ t: tt, v: num, ease: k.ease || 'smooth' });
+          }
+        }
+      });
+      for (const id in tracks) tracks[id].pts.sort((a, b) => a.t - b.t);
+      return tracks;
+    }
+    // 在演出時間 now（秒）時，這條軌道的值（null = 沒有指定，交還給待機動作）
+    function evalTrack(tr, now) {
+      const p = tr.pts, n = p.length;
+      if (now <= p[0].t) {                                   // 第一個 key 之前：維持原本，快到時才緩緩過去
+        const lead = Math.min(0.6, p[0].t), t0 = p[0].t - lead;
+        if (now < t0) return tr.v0;
+        if (p[0].v === null || tr.v0 === null) return p[0].v;
+        return lerp(tr.v0, p[0].v, smooth01((now - t0) / Math.max(1e-3, lead)));
+      }
+      for (let i = 0; i < n - 1; i++) {
+        if (now < p[i + 1].t) {
+          const a = p[i], b = p[i + 1];
+          if (a.v === null || b.v === null) return a.v;       // 放開/接手是瞬間切換，平滑交給後面的權重
+          if (b.ease === 'hold') return a.v;
+          const u = (now - a.t) / Math.max(1e-3, b.t - a.t);
+          return lerp(a.v, b.v, b.ease === 'linear' ? u : smooth01(u));
+        }
+      }
+      return p[n - 1].v;                                      // 最後一個 key 之後：維持
+    }
+    function snapshotV0() {
+      const v0 = {};
+      for (const id in ctl) {
+        const c = ctl[id];
+        v0[id] = c.mode === 'add' ? c.cur + c.def : (c.weight > 0.05 ? c.cur : null);
+      }
+      return v0;
+    }
+    function buildTimeline(segs, duration, audio) {
+      const w = segWeights(segs);
+      const total = w.reduce((x, y) => x + y, 0);
+      let acc = 0;
+      const starts = w.map(x => { const s = acc / total * duration; acc += x; return s; });
+      return { segs, starts, total: duration, audio, t0: performance.now(), idx: -1, ready: true, ended: false,
+               tracks: buildTracks(segs, starts, duration) };
+    }
+    function perfNow() {
+      const tl = timeline;
+      if (!tl) return 0;
+      if (tl.ended) return tl.total + 10;                     // 說完後維持最後的姿勢
+      if (tl.audio) return tl.ready ? tl.audio.currentTime : 0;
+      return (performance.now() - tl.t0) / 1000;
+    }
+    function applyEnergy(e) {                                  // energy：身體平常飄動與講話節拍的活躍度
+      e = clamp(Number(e ?? 0.5), 0, 1);
+      style = { amp: [3, 1.5, 2].map(a => a * (0.3 + 1.4 * e)), period: 5.5 - 3.5 * e, beat: 0.2 + 1.0 * e };
+    }
+    function updateTimeline(now) {
+      const tl = timeline;
+      if (!tl || tl.ended) return;
+      let idx = 0;
+      for (let i = 0; i < tl.starts.length; i++) if (tl.starts[i] <= now) idx = i;
+      if (idx !== tl.idx) {
+        tl.idx = idx;
+        const s = tl.segs[idx];
+        applyEnergy(s.energy);
+        statusEl.textContent = `[${idx + 1}/${tl.segs.length}] ${s.intent || ''}`;
+      }
+      if (!tl.audio && now > tl.total) endPerformance();
+    }
+
+    function endPerformance() {
+      if (timeline) timeline.ended = true;
+      clearTimeout(relaxTimer);
+      relaxTimer = setTimeout(relax, 2000);                    // 說完後再維持一下才放鬆
+    }
+    function relax() { timeline = null; statusEl.textContent = '待機'; }
+    function stopPerformance() {
+      if (currentAudio) { try { currentAudio.pause(); } catch (e) {} currentAudio = null; }
+      isSpeaking = false;
+      timeline = null;
+      clearTimeout(relaxTimer);
+    }
+
+    function showScript(data) {
+      const box = byId('scriptBox');
+      if (!box) return;
+      const s = { mood: data.mood, segments: (data.segments || []).map(x => ({ text: x.text, intent: x.intent, energy: x.energy, keys: x.keys })) };
+      box.textContent = JSON.stringify(s, null, 1).slice(0, 8000);
+    }
+    function startPerformance(data) {
+      stopPerformance();
+      lastData = data;
+      showScript(data);
+      const segs = (data.segments && data.segments.length) ? data.segments : [{ text: data.reply || '', keys: [], energy: 0.5 }];
+      perfV0 = snapshotV0();
+      if (data.audio) playAudioWithLipSync(data.audio, segs);
+      else timeline = buildTimeline(segs, estimateDuration(segs), null);
+    }
+    function replayLast() { if (lastData) startPerformance(lastData); }
+
+    // ========================================================
+    // 講話節拍 / 微動作（不是 AI 設計的，是「活著」的底層）
+    // ========================================================
+    function spawnBeat(t, strength) {
+      const types = ['nod', 'nod', 'lift', 'tilt', 'turn'];
+      beats.push({
+        type: types[Math.floor(Math.random() * types.length)], start: t,
+        dur: 0.45 + Math.random() * 0.25, s: Math.random() < 0.5 ? -1 : 1,
+        a: strength * (0.7 + Math.random() * 0.6),
+      });
+      if (beats.length > 3) beats.shift();
+      lastBeat = t;
+    }
+    function addBeats(off, t) {
+      for (let i = beats.length - 1; i >= 0; i--) {
+        const b = beats[i], p = (t - b.start) / b.dur;
+        if (p >= 1) { beats.splice(i, 1); continue; }
+        const e = Math.sin(Math.PI * p), A = b.a * tune.idle;
+        if (b.type === 'nod')       off.angleY = (off.angleY || 0) - 3.5 * A * e;
+        else if (b.type === 'lift') off.angleY = (off.angleY || 0) + 2.2 * A * e;
+        else if (b.type === 'tilt') off.angleZ = (off.angleZ || 0) + 3 * b.s * A * e;
+        else                        off.angleX = (off.angleX || 0) + 3 * b.s * A * e;
+      }
+    }
+
+    // ========================================================
+    // 每幀：AI 的軌道 + 微動作 → 寫進模型
+    // ========================================================
+    function applyPose() {
+      const core = kurumiModel.internalModel.coreModel;
+      appliedFrames++;
+      const nowMs = performance.now();
+      const dt = clamp((nowMs - lastFrame) / 1000, 0.001, 0.1);
+      lastFrame = nowMs;
+      const t = nowMs / 1000;
+
+      const pnow = perfNow();
+      updateTimeline(pnow);
+      const talking = !!timeline && !timeline.ended;
+
+      // 講話節拍：偵測語音「重音起點」才點一下頭（而不是跟著嘴巴一直上下）
+      envFast += (currentMouthOpen - envFast) * smoothK(12, dt);
+      envSlow += (currentMouthOpen - envSlow) * smoothK(2.5, dt);
+      if (talking && timeline.audio) {
+        if (envFast - envSlow > 0.15 && t - lastBeat > 0.55 && Math.random() < 0.75) spawnBeat(t, style.beat);
+      } else if (talking && t > nextTimedBeat) {             // 沒有語音時，用隨機間隔模擬
+        spawnBeat(t, style.beat);
+        nextTimedBeat = t + 0.9 + Math.random() * 0.8;
+      }
+
+      // 眼神微飄
+      if (t > sac.next) {
+        sac.tx = (Math.random() - 0.5) * 0.3; sac.ty = (Math.random() - 0.5) * 0.2;
+        sac.next = t + 1.8 + Math.random() * 2.7;
+      }
+      sac.x += (sac.tx - sac.x) * smoothK(14, dt);
+      sac.y += (sac.ty - sac.y) * smoothK(14, dt);
+
+      // 頭的隨機飄動：每軸隨機挑一個小目標，雙重平滑 = 緩入緩出
+      const talkAmp = talking ? 1 : 0.6;
+      const off = {};
+      WK.forEach(([k], i) => {
+        const w = wander[k];
+        if (t > w.next) {
+          w.t = (Math.random() * 2 - 1) * style.amp[i] * talkAmp;
+          w.next = t + style.period * (0.6 + Math.random() * 0.9);
+        }
+        const kk = smoothK(2.2, dt);
+        w.v1 += (w.t - w.v1) * kk;
+        w.v += (w.v1 - w.v) * kk;
+        off[k] = w.v * tune.idle;
+      });
+      addBeats(off, t);
+      const micro = { [ID.ax]: off.angleX, [ID.ay]: off.angleY, [ID.az]: off.angleZ, [ID.ex]: sac.x, [ID.ey]: sac.y };
+
+      // AI 的軌道
+      const tr = timeline ? timeline.tracks : null;
+      const addRate = timeline ? 6 : 2.5;                    // 沒有演出時（放鬆中）回到站姿慢一點
+      for (const id in ctl) {
+        const c = ctl[id];
+        const tv = tr && tr[id] ? evalTrack(tr[id], pnow) : null;
+        if (c.mode === 'add') {
+          const goal = tv === null ? 0 : clamp(tv, c.min, c.max) - c.def;
+          c.cur += (goal - c.cur) * smoothK(addRate, dt);
+          c.val = c.cur + (micro[id] || 0);
+        } else {
+          const active = tv !== null;
+          const rate = (ARM_RE.test(id) ? 4 : 6) * (timeline ? 1 : 0.5);
+          if (active && c.weight < 0.01) c.cur = core.getParameterValueById(id);   // 從待機動作當下的值起跳
+          c.weight += ((active ? 1 : 0) - c.weight) * smoothK(rate, dt);
+          if (active) c.cur += (clamp(tv, c.min, c.max) - c.cur) * smoothK(rate, dt);
+          if (c.weight > 0.003) {
+            // 手臂保持姿勢時加一點點微晃（呼吸感），不然手會僵在那裡
+            const wob = ARM_RE.test(id) ? Math.sin(t * 0.8 + phases[id]) * 0.012 * (c.max - c.min) * tune.idle : 0;
+            const m = core.getParameterValueById(id);
+            core.setParameterValueById(id, m * (1 - c.weight) + clamp(c.cur + wob, c.min, c.max) * c.weight);
+          }
+        }
+      }
+
+      // 身體稍慢地跟著頭走；但 AI 有自己指定的身體參數就不插手
+      const F = tune.follow, kf = smoothK(2.0, dt);
+      const head = k => ctl[k] ? ctl[k].val : 0;
+      const driven = k => !!(tr && tr[k]);
+      follow.x += ((driven(ID.bx) ? 0 : BODY_FOLLOW.x * F * head(ID.ax)) - follow.x) * kf;
+      follow.y += ((driven(ID.by) ? 0 : BODY_FOLLOW.y * F * head(ID.ay)) - follow.y) * kf;
+      follow.z += ((driven(ID.bz) ? 0 : BODY_FOLLOW.z * F * head(ID.az)) - follow.z) * kf;
+      if (ctl[ID.bx]) ctl[ID.bx].val += follow.x;
+      if (ctl[ID.by]) ctl[ID.by].val += follow.y;
+      if (ctl[ID.bz]) ctl[ID.bz].val += follow.z;
+
+      for (const id in ctl) {
+        const c = ctl[id];
+        if (c.mode !== 'add') continue;
+        const v = c.val * (SCALED_RE.test(id) ? tune.motion : 1) * gainOf(id);
+        core.addParameterValueById(id, v);
+      }
+      for (const id of MOUTH_IDS) core.setParameterValueById(id, currentMouthOpen);
+      for (const id in manual) core.setParameterValueById(id, manual[id]);   // 調參面板最高優先
+    }
+
+    // ========================================================
+    // 語音 + 對嘴
+    // ========================================================
+    function playAudioWithLipSync(audioUrl, segs) {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const audio = new Audio(audioUrl);
+      currentAudio = audio;
+      const tl = buildTimeline(segs, estimateDuration(segs), audio);   // 先用估計長度，拿到真正長度再重建
+      tl.ready = false;
+      timeline = tl;
+      const onMeta = () => {
+        if (timeline !== tl || tl.ready) return;
+        const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : estimateDuration(segs);
+        Object.assign(tl, buildTimeline(segs, d, audio), { ready: true, idx: tl.idx });
+      };
+      audio.addEventListener('loadedmetadata', onMeta);
+      if (audio.readyState >= 1) onMeta();
+
+      const source = audioCtx.createMediaElementSource(audio);
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 128;
+      source.connect(analyser);
+      analyser.connect(audioCtx.destination);
+
+      const buffer = new Uint8Array(analyser.frequencyBinCount);
+      isSpeaking = true;
+      audio.play().catch(e => console.warn('音訊播放失敗', e));
+
+      (function tick() {
+        if (!audio.paused && isSpeaking) {
+          analyser.getByteFrequencyData(buffer);
+          let sum = 0;
+          for (let i = 0; i < 30; i++) sum += buffer[i];
+          currentMouthOpen = lerp(currentMouthOpen, Math.min(1, (sum / 30 / 128) * 1.8), 0.35);
+          requestAnimationFrame(tick);
+        } else {
+          currentMouthOpen = lerp(currentMouthOpen, 0, 0.2);
+          if (currentMouthOpen > 0.01) requestAnimationFrame(tick);
+          else currentMouthOpen = 0;
+        }
+      })();
+
+      audio.onended = () => { if (currentAudio === audio) { isSpeaking = false; endPerformance(); } };
+      audio.onerror = () => { if (currentAudio === audio) { isSpeaking = false; currentMouthOpen = 0; endPerformance(); } };
+    }
+
+    // ========================================================
+    // 對話請求
+    // ========================================================
+    async function ask(message) {
+      const res = await fetch(API + '/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, params: paramTable() })
+      });
+      return res.json();
+    }
+
+    async function sendChat() {
+      const input = byId('userInput');
+      const btn = byId('sendBtn');
+      const sub = byId('subtitle');
+      const text = input.value.trim();
+      if (!text || busy) return;
+
+      busy = true;
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      input.disabled = btn.disabled = true;
+      sub.style.display = 'block';
+      sub.innerText = '狂三正在思考中...';
+
+      try {
+        const data = await ask(text);
+        input.value = '';
+        sub.innerText = data.reply || '';
+        console.log('[AI 演出]', data.mood, data.segments);
+        startPerformance(data);
+      } catch (err) {
+        console.error(err);
+        sub.innerText = '無法連線至後端伺服器 (8000 埠)';
+      } finally {
+        busy = false;
+        input.disabled = btn.disabled = false;
+        input.focus();
+      }
+    }
+
+    // ========================================================
+    // 自我校準：一次一個參數 → 最小/預設/最大 三張截圖 → 視覺模型描述 → 存成 AI 的「身體認知」
+    // ========================================================
+    let calibRunning = false, calibAbort = false;
+    async function fetchSchema() {
+      const r = await fetch(API + '/schema');
+      return (await r.json()).schema || {};
+    }
+    async function saveSchemaTo(schema) {
+      await fetch(API + '/schema', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                     body: JSON.stringify({ schema_data: schema }) });
+    }
+    async function loadSchemaBox() {
+      const box = byId('schemaBox');
+      if (!box) return;
+      try {
+        const s = await fetchSchema();
+        box.value = Object.keys(s).length ? JSON.stringify(s, null, 1) : '';
+        byId('calibStatus').textContent = Object.keys(s).length ? `已校準 ${Object.keys(s).length} 個參數` : '尚未校準';
+      } catch (e) { byId('calibStatus').textContent = '讀不到後端（8000 埠）'; }
+    }
+    async function saveSchemaBox() {
+      let s;
+      try { s = JSON.parse(byId('schemaBox').value || '{}'); } catch (e) { return alert('JSON 格式有誤：' + e.message); }
+      await saveSchemaTo(s);
+      byId('calibStatus').textContent = `已儲存（${Object.keys(s).length} 個參數）`;
+    }
+    function stopCalibration() { calibAbort = true; }
+
+    // 以預設姿勢量一次模型範圍，裁切時左右多留一點給手臂
+    function shotRegion() {
+      const src = app.view, res = app.renderer.resolution || 1;
+      let r = { sx: 0, sy: 0, sw: src.width, sh: src.height };
+      try {
+        const b = kurumiModel.getBounds();
+        const mx = b.width * 0.35, my = b.height * 0.1;
+        const x0 = clamp((b.x - mx) * res, 0, src.width - 2), y0 = clamp((b.y - my) * res, 0, src.height - 2);
+        const x1 = clamp((b.x + b.width + mx) * res, x0 + 1, src.width), y1 = clamp((b.y + b.height + my) * res, y0 + 1, src.height);
+        if (x1 - x0 > 50 && y1 - y0 > 50) r = { sx: x0, sy: y0, sw: x1 - x0, sh: y1 - y0 };
+      } catch (e) {}
+      return r;
+    }
+    function grabShot(region) {
+      const maxSide = 640, scale = Math.min(1, maxSide / Math.max(region.sw, region.sh));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(region.sw * scale));
+      cv.height = Math.max(1, Math.round(region.sh * scale));
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#b8b8c0';                              // 淺灰底，透明背景才看得清楚深色衣服
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(app.view, region.sx, region.sy, region.sw, region.sh, 0, 0, cv.width, cv.height);
+      return cv.toDataURL('image/jpeg', 0.85);
+    }
+    // 其他參數全部用預設，只有被測的那個參數改成 v，立刻更新並截圖（同一個同步流程，不會被動畫蓋掉）
+    function captureParam(core, all, id, v, region) {
+      for (const q of all) core.setParameterValueById(q.id, q.def);
+      core.setParameterValueById(id, v);
+      core.update();
+      app.renderer.render(app.stage);
+      return grabShot(region);
+    }
+    async function probeWithRetry(body, status) {
+      for (let attempt = 1; attempt <= 4; attempt++) {
+        let r;
+        try {
+          r = await fetch(API + '/probe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        } catch (e) { return { ok: false, error: '連不到後端' }; }
+        if (r.ok) return { ok: true, entry: (await r.json()).entry };
+        let detail = ''; try { detail = (await r.json()).detail || ''; } catch (e) {}
+        if (r.status === 429 && attempt < 4) {
+          for (let s = 20 * attempt; s > 0 && !calibAbort; s -= 5) { status.textContent = `${body.id}：被限流，${s} 秒後重試…`; await sleep(5000); }
+          continue;
+        }
+        return { ok: false, error: `${r.status} ${detail}`.slice(0, 200) };
+      }
+      return { ok: false, error: '重試次數用完' };
+    }
+
+    async function runCalibration(redoAll) {
+      if (calibRunning) return;
+      const core = kurumiModel?.internalModel?.coreModel;
+      if (!core) return alert('模型尚未載入');
+      calibRunning = true; calibAbort = false;
+      const status = byId('calibStatus');
+      const all = allParams();
+      const snap = {}; all.forEach(p => snap[p.id] = core.getParameterValueById(p.id));
+      const restore = () => all.forEach(p => core.setParameterValueById(p.id, snap[p.id]));
+      let done = 0, error = null;
+      try {
+        const todo = all.filter(p => !BLOCK_RE.test(p.id));
+        const schema = await fetchSchema();
+        const region = shotRegion();
+        for (let i = 0; i < todo.length && !calibAbort; i++) {
+          const p = todo[i];
+          if (!redoAll && schema[p.id]) continue;
+          status.textContent = `校準中 ${i + 1}/${todo.length}：${p.id}（本次已完成 ${done}）`;
+          const shots = [p.min, p.def, p.max].map(v => captureParam(core, all, p.id, v, region));
+          restore();
+          const r = await probeWithRetry({ id: p.id, min: p.min, max: p.max, d: p.def, images: shots }, status);
+          if (!r.ok) { error = `${p.id} — ${r.error}`; break; }
+          schema[p.id] = r.entry; done++;
+          if (done % 4 === 0) await saveSchemaTo(schema);
+          await sleep(700);
+        }
+        await saveSchemaTo(schema);
+        status.textContent = error ? `校準中止：${error}（已存 ${done} 個，可修正後再按「開始校準」接著做）`
+                           : calibAbort ? `已停止（本次完成 ${done} 個，可再按「開始校準」接著做）`
+                           : `校準完成（本次 ${done} 個）`;
+      } catch (e) {
+        console.error(e);
+        status.textContent = '校準失敗：' + (e.message || e);
+      } finally {
+        restore();
+        calibRunning = false;
+        loadSchemaBox().then(() => { if (error) status.textContent = `校準中止：${error}`; });
+      }
+    }
+
+    // ========================================================
+    // 面板
+    // ========================================================
+    function toggleAI() { byId('aiPanel').classList.toggle('open'); syncTuneUI(); }
+    function toggleDebug() {
+      byId('debugPanel').classList.toggle('open');
+      renderParamList();
+    }
+
+    function renderParamList() {
+      const box = byId('paramList');
+      const q = byId('paramFilter').value.trim().toLowerCase();
+      const core = kurumiModel?.internalModel?.coreModel;
+      if (!core) { box.innerText = '模型尚未載入'; return; }
+      box.innerHTML = '';
+      for (const p of allParams()) {
+        if (q && !p.id.toLowerCase().includes(q)) continue;
+        const row = document.createElement('div');
+        row.className = 'prow' + (p.id in manual ? ' on' : '');
+        const val = p.id in manual ? manual[p.id] : core.getParameterValueById(p.id);
+        row.innerHTML = `<label title="${p.id}">${p.id}</label>
+          <input type="range" min="${p.min}" max="${p.max}" step="0.01" value="${val}">
+          <span>${(+val).toFixed(2)}</span>`;
+        const slider = row.querySelector('input'), span = row.querySelector('span');
+        slider.oninput = () => { manual[p.id] = +slider.value; span.innerText = (+slider.value).toFixed(2); row.classList.add('on'); };
+        row.querySelector('label').ondblclick = () => { delete manual[p.id]; row.classList.remove('on'); };
+        box.appendChild(row);
+      }
+    }
+    function clearManual() { for (const k in manual) delete manual[k]; renderParamList(); }
+  </script>
+</body>
+</html>
